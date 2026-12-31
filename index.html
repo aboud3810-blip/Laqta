@@ -285,6 +285,7 @@ if(m.type==='image'){const el=new Image();el.onload=()=>{thumb(m,el);done(el,4)}
 function thumb(m,el){try{const c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').drawImage(el,0,0,160,90);m.thumb=c.toDataURL('image/jpeg',.6)}catch(e){}}
 $('#imp').onchange=async e=>{const files=[...e.target.files];e.target.value='';for(const f of files){const owner=pid,lost=media.find(m=>m.missing&&m.name===f.name&&m.size===f.size),m=lost||{id:uid++,name:f.name,type:typeOf(f),size:f.size,pool:[],au:{}};
 const ok=await load(m,f);if(owner!==pid)return;
+if(!ok&&m.shown)continue;
 if(!ok){dialog(`<h3>ما انفتح الملف</h3><p dir="auto">${esc(f.name)}</p><p>${await whyFail(f,m.type)}</p>`);continue}
 if(!lost){media.push(m);save();sel=new Set([place(m,m.type==='audio'?'a2':'v1').id])}
 tab='m';list();fit();store('files','put',f,pid+':'+m.id).catch(()=>say('الملف كبير وما انحفظت نسخة منه. رح تستورده مرة تانية لما تفتح المشروع'))}};
@@ -295,7 +296,7 @@ if(type==='image')return 'هي الصورة ما انفتحت. حوّلها لـ
 let codec='';try{const mp=await readMp4(f),v=mp.tracks.find(t=>t.type==='vide');if(v){const b=path(v.u,v.trak,'mdia/minf/stbl/stsd');codec=cc(v.u,b.s+b.h+12)}}catch(e){}
 const tag=`<br><small dir="ltr">${esc(codec||'?')} · ${(f.size/1048576).toFixed(0)} MB · ${esc(f.type||'?')}</small>`;
 if(/^(hvc1|hev1|dvh1)$/.test(codec))return 'الفيديو مضغوط بـ HEVC (H.265)، وهالمشغّل ما عم يفكه. حوّله لـ MP4 بضغط H.264 وارجع استورده.'+tag;
-if(/^(ap4|apc)/.test(codec))return 'الفيديو ProRes، والتطبيق ما بيفكه. حوّله لـ MP4، أو لـ WebM إذا خلفيته شفافة.'+tag;
+if(/^(ap4|apc)/.test(codec))return 'ملف ProRes بس ما قدرت أقرأه. صدّره مرة تانية من برنامجك.'+tag;
 if(/^avc/.test(codec))return 'الفيديو H.264 وهي صيغة مدعومة عادةً. إذا فاتح index.html من المحادثة أو من مدير الملفات، جرّب نفس الملف بتطبيق "لقطة" المثبت.'+tag;
 return 'ما قدرت أفك هالفيديو. حوّله لـ MP4 (H.264) وارجع استورده.'+tag}
 /* projects: IndexedDB */
@@ -337,7 +338,7 @@ const sl=(k,n,min,max,step)=>`<label class="row"><span>${n}</span><input type="r
 let h=`<b dir="auto">${esc(med(c).name)}</b><div class="row"><button data-layer="1">⬆ طبقة فوق</button><button data-layer="-1">⬇ طبقة تحت</button></div>`;
 const mt=med(c).type,opts=(o,v)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('');
 if(mt==='text')h+=`<textarea data-p="txt" rows="2" dir="auto">${esc(c.txt)}</textarea><label class="row"><span>الشكل</span><select data-p="tst">${opts(STY,c.tst)}</select></label><label class="row"><span>الحركة</span><select data-p="ta">${opts(ANIM,c.ta)}</select></label><label class="row"><span>لون الخط</span><input type="color" data-p="tc" value="${c.tc}"></label><label class="row"><span>لون الخلفية</span><input type="color" data-p="tbg" value="${c.tbg}"></label>`+sl('ts','حجم الخط',20,160,2);
-if(mt==='video'||mt==='audio'||mt==='demo')h+=`<label class="row"><span>السرعة %</span><input type="number" id="spd" min="10" max="800" step="5" value="${Math.round(c.speed*100)}"></label><div class="row">${[.25,.5,1,2,4].map(v=>`<button data-sp="${v}" class="${c.speed===v?'on':''}">${v}×</button>`).join('')}</div>`;
+if(mt==='video'||mt==='audio'||mt==='demo'||mt==='seq')h+=`<label class="row"><span>السرعة %</span><input type="number" id="spd" min="10" max="800" step="5" value="${Math.round(c.speed*100)}"></label><div class="row">${[.25,.5,1,2,4].map(v=>`<button data-sp="${v}" class="${c.speed===v?'on':''}">${v}×</button>`).join('')}</div>`;
 if(isA(c.track))h+=sl('vol','مستوى الصوت <bdi id="dbv">'+db(c.vol)+'</bdi>',0,2,.02)+sl('fi','دخول تدريجي (ثانية)',0,5,.1)+sl('fo','خروج تدريجي (ثانية)',0,5,.1)+'<div class="row"><button id="kadd">◆ نقطة عند المؤشر</button><button id="kclr">مسح النقاط</button></div><small>عالتايملاين: اسحب الخط الأصفر فوق وتحت للصوت. كبستين عليه بتضيف نقطة، وكبستين على النقطة بتحذفها.</small>';else{h+=sl('scale','الحجم',.1,3,.05)+sl('x','أفقي',-960,960,10)+sl('y','عمودي',-540,540,10)+sl('op','الشفافية',0,1,.05);
 h+=c.fx.map(f=>`<div class="row"><span>${FX[f][0]}</span><button class="danger" data-rmfx="${f}">حذف</button></div>`).join('');
 if(c.tr)h+=`<div class="row"><span>انتقال: ${TR[c.tr]}</span><button class="danger" id="rmtr">حذف</button></div>`+sl('td','مدة الانتقال',.2,3,.1)}
@@ -597,6 +598,7 @@ function size(c){if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c
 function paint(x,c,used){const m=med(c),lt=Math.max(0,t-c.start),W=960,H=540,k=cv.width/960;let el=m.el;
 if(m.missing){x.fillStyle='#3a1d24';x.fillRect(0,0,960,540);x.fillStyle='#fff';x.font='600 30px sans-serif';x.textAlign='center';x.fillText('استورد الملف من جديد: '+m.name,480,270);return}
 if(m.type==='video'){el=player(m,c);sync(el,c,t>=c.start&&t<c.start+c.dur);used.add(el)}
+if(m.type==='seq'){el=qtFrame(m,c.in+lt*c.speed);if(!el)return}
 x.save();x.translate(W/2+c.x,H/2+c.y);let z=c.scale;const fx=c.fx;
 if(fx.includes('zoom'))z*=1+.2*lt/c.dur;if(fx.includes('shake')){z*=1.06;x.translate(Math.sin(lt*47)*9,Math.cos(lt*61)*7)}
 x.scale(fx.includes('mirror')?-z:z,z);x.translate(-W/2,-H/2);x.globalAlpha*=c.op;fx.forEach(f=>FX[f][3]?.(x,lt));if(Object.hasOwn(MV,c.mv||''))MV[c.mv][1](x,lt,c.dur);
@@ -604,7 +606,7 @@ const filt=fx.map(f=>f==='blur'?`blur(${6*k}px)`:FX[f][1]).filter(f=>f&&f!=='non
 if(m.type==='text'){x.filter=filt;drawText(x,c,lt);x.restore();return}
 const S=size(SRC);S.clearRect(0,0,W,H);let rx=0,ry=0,rw=W,rh=H;
 if(m.type==='demo'){const q=c.in+lt*c.speed,gr=S.createLinearGradient(0,0,W,H);gr.addColorStop(0,`hsl(${m.h} 60% 45%)`);gr.addColorStop(1,`hsl(${m.h+60} 60% 18%)`);S.fillStyle=gr;S.fillRect(0,0,W,H);S.fillStyle='#ffd166';S.beginPath();S.arc(120+q*180%720,330-Math.abs(Math.sin(q*3))*180,52,0,7);S.fill();S.fillStyle='#fff';S.font='600 46px sans-serif';S.textAlign='center';S.fillText(m.name,W/2,470)}
-else{const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w){x.restore();return}const [bx,by,bw,bh]=c.cell||[0,0,W,H],r=(c.cell?Math.max:Math.min)(bw/w,bh/h);rw=w*r;rh=h*r;rx=bx+(bw-rw)/2;ry=by+(bh-rh)/2;if(c.cell){S.save();S.beginPath();S.rect(bx,by,bw,bh);S.clip()}
+else{const w=el.videoWidth||el.naturalWidth||el.width,h=el.videoHeight||el.naturalHeight||el.height;if(!w){x.restore();return}const [bx,by,bw,bh]=c.cell||[0,0,W,H],r=(c.cell?Math.max:Math.min)(bw/w,bh/h);rw=w*r;rh=h*r;rx=bx+(bw-rw)/2;ry=by+(bh-rh)/2;if(c.cell){S.save();S.beginPath();S.rect(bx,by,bw,bh);S.clip()}
 if(fx.includes('pixel')){TMP.width=48;TMP.height=27;TMP.getContext('2d').drawImage(el,0,0,48,27);S.imageSmoothingEnabled=false;S.drawImage(TMP,rx,ry,rw,rh);S.imageSmoothingEnabled=true}else S.drawImage(el,rx,ry,rw,rh);if(c.cell){S.restore();rx=bx;ry=by;rw=bw;rh=bh}}
 x.filter=filt;x.drawImage(SRC,0,0,W,H);
 if(fx.includes('glow')){x.save();x.globalCompositeOperation='screen';x.globalAlpha*=.6;x.filter=`blur(${12*k}px)`;x.drawImage(SRC,0,0,W,H);x.restore()}
@@ -912,6 +914,86 @@ mid.className='mid';right.className='right';mid.append($('#proj'),$('.split.h'),
 const r1=$('.row1');app.append($('#fxc'),s1,mid,s2,right);r1.remove();app.classList.add('wide')}
 addEventListener('resize',()=>{arrange();applySizes()});
 {const b=document.createElement('button');b.textContent='⧉ التنسيق';b.title='تبديل ترتيب اللوحات';b.onclick=async()=>{await autosave();try{localStorage.setItem('layout',classic?'wide':'classic')}catch(e){}location.reload()};$('header').insertBefore(b,$('#help'))}
+/* ===== QuickTime decoders (ProRes and Animation), run inside a worker ===== */
+function qtCore(){
+const SCAN=[0,1,8,9,2,3,10,11,4,5,12,13,6,7,14,15,16,17,24,25,18,19,26,27,20,28,21,29,22,23,30,31,32,33,40,48,41,34,35,42,49,56,57,50,43,36,37,44,51,58,59,52,45,38,39,46,53,60,61,54,47,55,62,63];
+const DCB=[4,40,40,77,77,112,112],RUNB=[6,6,5,5,4,41,41,41,41,40,40,40,40,40,40,76],LEVB=[4,10,5,6,4,40,40,40,40,76];
+const u16=(u,o)=>u[o]<<8|u[o+1],u32=(u,o)=>u[o]*16777216+(u[o+1]<<16|u[o+2]<<8|u[o+3]);
+function bits(u,s,e){let p=s*8;const end=e*8;
+const peek32=()=>{const i=p>>>3,sh=p&7;let v=((i<e?u[i]:0)<<24|(i+1<e?u[i+1]:0)<<16|(i+2<e?u[i+2]:0)<<8|(i+3<e?u[i+3]:0))>>>0;if(sh)v=((v<<sh)|((i+4<e?u[i+4]:0)>>>(8-sh)))>>>0;return v};
+return{left:()=>end-p,peek32,read(n){if(!n)return 0;const v=peek32()>>>(32-n);p+=n;return v},skip(n){p+=n}}}
+function word(b,cb){const sw=cb&3,rice=cb>>5,exp=(cb>>2)&7,q=Math.clz32(b.peek32());
+if(q>sw){const n=exp-sw+(q<<1);return b.read(Math.min(n,32))-(1<<exp)+((sw+1)<<rice)}
+b.skip(q+1);return rice?(q<<rice)+b.read(rice):q}
+function coefs(u,s,e,out,blocks){const b=bits(u,s,e);let code=word(b,0xB8),prev=(code>>1)^-(code&1),sign=0;out[0]=prev;code=5;
+for(let i=1;i<blocks;i++){code=word(b,DCB[Math.min(code,6)]);if(code)sign^=-(code&1);else sign=0;prev+=(((code+1)>>1)^sign)-sign;out[i*64]=prev}
+const lg=31-Math.clz32(blocks),max=64<<lg,mask=blocks-1;let run=4,level=2,pos=mask;
+for(;;){const l=b.left();if(l<=0||(l<32&&(b.peek32()>>>(32-l))===0))break;run=word(b,RUNB[Math.min(run,15)]);pos+=run+1;if(pos>=max)break;level=word(b,LEVB[Math.min(level,9)])+1;const sg=-b.read(1);out[((pos&mask)<<6)+SCAN[pos>>lg]]=(level^sg)-sg}}
+const COS=new Float64Array(64);for(let x=0;x<8;x++)for(let k=0;k<8;k++)COS[x*8+k]=(k?.5:Math.SQRT1_2*.5)*Math.cos((2*x+1)*k*Math.PI/16);
+const T=new Float64Array(64),F=new Float64Array(64);
+/* dequantise + inverse DCT one block into an 8-bit plane */
+function idct(co,o,q,qs,plane,at,stride){let ac=false;for(let i=0;i<64;i++){F[i]=co[o+i]*q[i]*qs;if(i&&co[o+i])ac=true}
+if(!ac){const v=128+F[0]/8/16;for(let y=0;y<8;y++)for(let x=0;x<8;x++)plane[at+y*stride+x]=v+.5;return}
+for(let y=0;y<8;y++)for(let x=0;x<8;x++){let s=0;for(let k=0;k<8;k++)s+=COS[x*8+k]*F[y*8+k];T[y*8+x]=s}
+for(let x=0;x<8;x++)for(let y=0;y<8;y++){let s=0;for(let k=0;k<8;k++)s+=COS[y*8+k]*T[k*8+x];plane[at+y*stride+x]=128+s/16+.5}}
+function alpha(u,s,e,n,nb,put){const b=bits(u,s,e),mask=(1<<nb)-1,db=nb===16?7:4;let a=mask,i=0;
+do{do{let v;if(b.read(1))v=b.read(nb);else{v=b.read(db);const sg=v&1;v=(v+2)>>1;if(sg)v=-v}a=(a+v)&mask;put(i++,nb===16?a>>8:a)}while(i<n&&b.left()>0&&b.read(1));
+if(i>=n)break;let r=b.read(4);if(!r)r=b.read(11);r=Math.min(r,n-i);const x=nb===16?a>>8:a;while(r--)put(i++,x)}while(i<n&&b.left()>0)}
+function prores(u){if(String.fromCharCode(u[4],u[5],u[6],u[7])!=='icpf')throw Error('bad frame');
+const h=8,hs=u16(u,h),W=u16(u,h+8),H=u16(u,h+10),is444=((u[h+12]>>6)&3)===3,inter=(u[h+12]>>2)&3,matrix=u[h+16],ai=u[h+17]&15,fl=u[h+19];
+if(inter)throw Error('interlaced');
+const flat=new Array(64).fill(4);let p=h+20;const qy=fl&2?u.subarray(p,p+=64):flat,qc=fl&1?u.subarray(p,p+=64):qy;
+const ph=h+hs,phs=u[ph]>>3,lw=u[ph+7]>>4,mbw=(W+15)>>4,mbh=(H+15)>>4,PW=mbw*16,PH=mbh*16,cw=is444?PW:PW/2;
+const Y=new Uint8ClampedArray(PW*PH),U=new Uint8ClampedArray(cw*PH),V=new Uint8ClampedArray(cw*PH),A=new Uint8ClampedArray(PW*PH).fill(255);
+const slices=[];for(let my=0;my<mbh;my++){let n=1<<lw,mx=0;while(mx<mbw){while(mbw-mx<n)n>>=1;slices.push([mx,my,n]);mx+=n}}
+let table=ph+phs,data=table+slices.length*2;const co=new Int32Array(64*4*8);
+for(const [mx,my,n] of slices){const size=u16(u,table);table+=2;const s=data;data+=size;const sh=u[s]>>3;let qs=Math.max(1,Math.min(224,u[s+1]));if(qs>128)qs=(qs-96)<<2;
+const ys=u16(u,s+2),us=u16(u,s+4),vs=sh>7?u16(u,s+6):size-sh-ys-us,y0=s+sh,u0=y0+ys,v0=u0+us,a0=v0+vs;
+co.fill(0,0,n*4*64);coefs(u,y0,u0,co,n*4);for(let i=0;i<n;i++)for(let j=0;j<4;j++)idct(co,(i*4+j)*64,qy,qs,Y,(my*16+(j>>1)*8)*PW+(mx+i)*16+(j&1)*8,PW);
+const per=is444?4:2,mw=is444?16:8;
+for(const [a,b,P] of [[u0,v0,U],[v0,a0,V]]){co.fill(0,0,n*per*64);coefs(u,a,b,co,n*per);for(let i=0;i<n;i++)for(let j=0;j<per;j++)idct(co,(i*per+j)*64,qc,qs,P,(my*16+(j&1)*8)*cw+(mx+i)*mw+(j>>1)*8,cw)}
+if(ai&&a0<s+size){const w=n*16;alpha(u,a0,s+size,w*16,ai===2?16:8,(i,v)=>{A[(my*16+Math.floor(i/w))*PW+mx*16+i%w]=v})}}
+const out=new Uint8ClampedArray(W*H*4),bt709=matrix===1||(matrix!==6&&W>=720),kr=bt709?1.793:1.596,kgu=bt709?.213:.391,kgv=bt709?.533:.813,kb=bt709?2.112:2.018;
+for(let y=0,o=0;y<H;y++)for(let x=0;x<W;x++,o+=4){const i=y*PW+x,c=y*cw+(is444?x:x>>1),l=1.164*(Y[i]-16),d=U[c]-128,e=V[c]-128;out[o]=l+kr*e;out[o+1]=l-kgu*d-kgv*e;out[o+2]=l+kb*d;out[o+3]=A[i]}
+return{data:out,w:W,h:H}}
+/* QuickTime Animation: lossless, each frame changes parts of the previous one */
+function rle(u,img,W,H,depth){if(u.length<8)return;const head=u16(u,4);let p=6,line=0,count=H;if(head&8){line=u16(u,p);count=u16(u,p+4);p+=8}
+const n=depth===32?4:3,put=o=>{if(n===4){img[o]=u[p+1];img[o+1]=u[p+2];img[o+2]=u[p+3];img[o+3]=u[p]}else{img[o]=u[p];img[o+1]=u[p+1];img[o+2]=u[p+2];img[o+3]=255}};
+for(let y=line;y<line+count&&y<H&&p<u.length;y++){let o=(y*W+u[p++]-1)*4;for(;;){let c=u[p++];if(c===undefined)return;if(c>127)c-=256;if(c===-1)break;if(c===0){o+=(u[p++]-1)*4;continue}
+if(c<0){while(c++){put(o);o+=4}p+=n}else while(c--){put(o);o+=4;p+=n}}}}
+return{prores,rle}}
+function qtWorker(){const Q=qtCore();let img=null,full=null,small=null;
+onmessage=async e=>{const d=e.data;try{let W=d.w,H=d.h;const u=new Uint8Array(d.buf);
+if(d.kind==='rle'){img??=new Uint8ClampedArray(W*H*4);Q.rle(u,img,W,H,d.depth)}else{const f=Q.prores(u);img=f.data;W=f.w;H=f.h}
+const k=Math.min(1,1280/W,720/H),ow=Math.max(2,Math.round(W*k)),oh=Math.max(2,Math.round(H*k));
+full??=new OffscreenCanvas(W,H);full.getContext('2d').putImageData(new ImageData(img,W,H),0,0);let c=full;if(k<1){small??=new OffscreenCanvas(ow,oh);const x=small.getContext('2d');x.clearRect(0,0,ow,oh);x.drawImage(full,0,0,ow,oh);c=small}
+postMessage({blob:await c.convertToBlob({type:'image/webp',quality:.92})})}catch(x){postMessage({error:x.message})}}}
+const QT_CODECS=/^(apco|apcs|apcn|apch|ap4h|ap4x|rle )$/,QT_MAX=1800;
+async function qtProbe(blob){try{const mp=await readMp4(blob),v=mp.tracks.find(t=>t.type==='vide');if(!v)return null;const s=path(v.u,v.trak,'mdia/minf/stbl/stsd'),e=s.s+s.h+8,codec=cc(v.u,e+4);if(!QT_CODECS.test(codec))return null;
+return{v,codec,w:v.u[e+32]<<8|v.u[e+33],h:v.u[e+34]<<8|v.u[e+35],depth:v.u[e+83]}}catch(x){return null}}
+/* decode every frame once into transparent WebP pictures */
+async function qtLoad(m,blob,q){const {v,codec}=q,fail=t=>{dialog(`<h3>ما انفتح الملف</h3><p dir="auto">${esc(m.name)}</p><p>${t}</p>`);return 'shown'};
+if(v.n>QT_MAX)return fail('هالمقطع طويل على هالصيغة. ProRes و Animation مسموحين لحد دقيقة تقريباً (دوائر، إنترو، انتقالات).');
+if(codec==='rle '&&q.depth!==32&&q.depth!==24)return fail('هالنوع من Animation (ألوان '+q.depth+' بت) مو مدعوم. صدّره بألوان Millions+.');
+if(!window.OffscreenCanvas)return fail('متصفح التاب قديم على هالميزة. حدّث Android System WebView.');
+const url=URL.createObjectURL(new Blob([qtCore.toString()+';('+qtWorker.toString()+')()'],{type:'text/javascript'})),w=new Worker(url),frames=[];
+dialog('<h3>عم جهّز المقطع…</h3><h2 id="qp" style="text-align:center">0%</h2><p>مرة وحدة عند الاستيراد. خلي التطبيق مفتوح.</p>');
+try{for(let i=0;i<v.n;i++){const buf=await blob.slice(v.off[i],v.off[i]+v.size[i]).arrayBuffer();
+const r=await new Promise((ok,no)=>{w.onmessage=e=>ok(e.data);w.onerror=e=>no(Error(e.message));w.postMessage({kind:codec==='rle '?'rle':'prores',buf,w:q.w,h:q.h,depth:q.depth},[buf])});
+if(r.error)throw Error(r.error);frames.push(r.blob);const el=$('#qp');if(el)el.textContent=Math.floor((i+1)/v.n*100)+'%'}}
+catch(x){return fail(x.message==='interlaced'?'ProRes متشابك (interlaced) مو مدعوم. صدّره Progressive.':'صار خطأ بفك الفيديو: '+esc(x.message))}
+finally{w.terminate();URL.revokeObjectURL(url)}
+const len=(v.dts[v.n-1]+v.dur[v.n-1])/v.scale,times=Array.from(v.dts,d=>d/v.scale);
+Object.assign(m,{type:'seq',len,frames,times,cache:new Map(),last:null,blob,url:URL.createObjectURL(blob),el:null,missing:false});
+const b=await createImageBitmap(frames[Math.floor(frames.length/2)]),c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').drawImage(b,0,0,160,90);m.thumb=c.toDataURL('image/png');m.cache.set(Math.floor(frames.length/2),b);
+await qtFetch(m,0);$('#dlg').close();return true}
+function qtFetch(m,i){if(i<0||i>=m.frames.length)return;const have=m.cache.get(i);if(have)return have;const p=createImageBitmap(m.frames[i]).then(b=>{m.cache.set(i,b);
+if(m.cache.size>36){for(const [k,v] of m.cache){if(m.cache.size<=36)break;if(v!==m.last&&!v.then){v.close();m.cache.delete(k)}}}return b});m.cache.set(i,p);return p}
+/* the picture to draw at source time s; while it is still loading, keep the previous one */
+function qtFrame(m,s){let lo=0,hi=m.times.length-1;while(lo<hi){const k=(lo+hi+1)>>1;if(m.times[k]<=s+1e-4)lo=k;else hi=k-1}
+for(let j=1;j<=8;j++)qtFetch(m,lo+j);const b=qtFetch(m,lo);if(b&&!b.then)m.last=b;return m.last}
+const load0=load;
+load=async function(m,blob){if(m.type==='video'||m.type==='seq'){const q=await qtProbe(blob);if(q){const r=await qtLoad(m,blob,q);if(r==='shown')m.shown=true;return r===true}}return load0(m,blob)};
 /* drag the bars between panels to resize; double-click resets */
 const root=document.documentElement.style,LIM={w1:[190,520],w2:[150,520],hb:[150,560]};let sizes={};try{sizes=JSON.parse(localStorage.getItem('sizes'))||{}}catch(e){}
 const applySizes=()=>{for(const k in LIM)Number.isFinite(sizes[k])?root.setProperty('--'+k,sizes[k]+'px'):root.removeProperty('--'+k)},keep=()=>{try{localStorage.setItem('sizes',JSON.stringify(sizes))}catch(e){}};
